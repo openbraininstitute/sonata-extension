@@ -83,6 +83,12 @@ Group column represents the HDF group where the dataset is located under /<popul
     /0/dynamics_params ``holding_current``             float32    Mandatory     The current clamp amplitude (in nA) necessary to hold the cell at a predefined holding voltage (typically around -85 mV for BBP).
     /0/dynamics_params ``AIS_scaler``                  float32    Optional      Multiplicative factor to scale AIS (morphology dependent and optional, used only for synthesis).
     /0/dynamics_params ``input_resistance``            float32    Optional      Input resistance of the cell in MOhm.
+    /0/dynamics_params ``gj_g_pas``                    float32    Optional      Passive leak conductance (``g_pas``, in S/cm²) compensating the input resistance decrease caused by gap junctions.
+                                                                                Applied uniformly to all sections of the cell, replacing the value of the model template, only when an ``electrical`` edge population connecting the node population to itself is instantiated.
+                                                                                NaN for cells without a correction. See :ref:`gap_junction_node_corrections`.
+    /0/dynamics_params ``gj_holding_current``          float32    Optional      Additional constant somatic current clamp amplitude (in nA) restoring the resting membrane potential of the cell without gap junctions.
+                                                                                Injected for the whole simulation, in addition to any ``holding_current``-based input, only when an ``electrical`` edge population connecting the node population to itself is instantiated.
+                                                                                NaN for cells without a correction. See :ref:`gap_junction_node_corrections`.
     /0                 |minis|                         float32    Optional      Mini-frequencies are associated with incoming connections of a cell, and depend on the incoming connection's synapse type, and the receiving cell's layer.
                                                                                 If the synapse type is excitatory then exc-mini_frequency is used, otherwise inh-mini_frequency is used.
                                                                                 Default to the one provided by the circuit config if not present (Unit is Hz).
@@ -92,6 +98,22 @@ Group column represents the HDF group where the dataset is located under /<popul
     ================== =============================== ========== ============= =========================================================================================
 
 .. |minis| replace:: ``exc-mini_frequency``, ``inh-mini_frequency``
+
+.. _gap_junction_node_corrections:
+
+Gap junction corrections
+^^^^^^^^^^^^^^^^^^^^^^^^
+
+Adding gap junctions (``electrical`` edges) to a circuit lowers the input resistance of the coupled cells and shifts their resting membrane potential.
+To preserve the electrical properties of the cells calibrated without gap junctions, a circuit can provide per-cell corrections in ``gj_g_pas`` and ``gj_holding_current``:
+
+- ``gj_g_pas`` restores the input resistance by lowering the passive leak conductance of the cell.
+- ``gj_holding_current`` restores the resting membrane potential with a constant somatic current injection.
+
+The simulator applies the corrections only when the ``electrical`` edge population of the node population is instantiated. Cells with NaN values are left unchanged.
+
+The corrections are calibrated for a specific gap junction conductance and for the exact set of gap junctions of the circuit.
+Changing the ``conductance`` of the ``electrical`` edges, or extracting a sub-circuit which removes gap junctions of the corrected cells, invalidates them.
 
 
 
@@ -394,6 +416,8 @@ This type of connectivity happens between astrocytes. The properties are similar
 Fields for electrical connection type edges
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 Connection type is ``electrical``. Used for gap junctions between neurons
+
+The target node population may provide per-cell corrections for the effect of the gap junctions, see :ref:`gap_junction_node_corrections`.
 
 .. table::
 
