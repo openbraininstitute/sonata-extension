@@ -423,7 +423,7 @@ The nodes files doesn't contain much information per node, since most of the val
     /nodes/drosophila/0/model_type Dataset {127400}
     /nodes/drosophila/node_type_id Dataset {127400}
 
-Later FlyWire exports (v783) also store :ref:`descriptive fields <brian2_descriptive_fields>`: `x`, `y`, `z` and `synapse_class`, with "[unknown]" for neurons of unknown sign.
+These are the files of the FlyWire v630 export. The v783 export also stores :ref:`descriptive fields <brian2_descriptive_fields>`: `x`, `y`, `z` and `synapse_class`, with "[unknown]" for neurons of unknown sign.
 They also store FlyWire annotations such as `super_class`, `cell_class` and `side` as `@library` enumerations, and their node sets select on them.
 The population is built from the connectome, not derived from a `biophysical` one, so it has no `mtype` or `etype`.
 
