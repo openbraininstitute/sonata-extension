@@ -179,9 +179,12 @@ These are the fields of a `brian2_point` population - it has the `type` of `bria
     /0/dynamics_params ...                             float32    Conditional  Per-node values of the template's `dynamics_params`; mandatory for each name the template lists.
     /0                 x, y, z                         float32    Conditional  Position of the center of the soma in µm, as for `biophysical` nodes.
                                                                                Mandatory when the nodes have positions, e.g. when the population is derived from a `biophysical` one.
-    /0                 mtype                           utf8       Mandatory    Morphological type of the node. "N/A" if unknown.
-    /0                 etype                           utf8       Mandatory    Electrical type of the node. "N/A" if unknown.
-    /0                 synapse_class                   utf8       Mandatory    Whether the neuron is excitatory or inhibitory: "EXC" or "INH", or "N/A" if unknown.
+    /0                 mtype                           utf8       Conditional  Morphological type of the node. "N/A" if unknown.
+                                                                               Mandatory when the population is derived from a `biophysical` or `point_neuron` one, see below.
+    /0                 etype                           utf8       Conditional  Electrical type of the node. "N/A" if unknown.
+                                                                               Mandatory when the population is derived from a `biophysical` or `point_neuron` one.
+    /0                 synapse_class                   utf8       Conditional  Whether the neuron is excitatory or inhibitory: "EXC" or "INH", or "N/A" if unknown.
+                                                                               Mandatory when the population is derived from a `biophysical` or `point_neuron` one.
     /0                 layer                           utf8       Optional     Layer of the neuron.
     /0                 region                          utf8       Optional     Brain region of the cell.
     /0                 hemisphere                      utf8       Optional     "left" or "right" hemisphere.
@@ -205,8 +208,9 @@ Tools that show, group or select nodes use them, and so do node sets.
 
 * `x`, `y` and `z` are numbers. A population whose nodes have no positions, such as a hand-built network, leaves them out rather than making them up.
 * The text fields should be `@library` enumerations, whatever their number of values.
+* A population that is not derived from a `biophysical` or `point_neuron` one, e.g. a network built from a connectome, may leave out any of these fields, and may mark unknown values with its source's own label, e.g. "[unknown]".
 * Other fields are allowed, e.g. `flywire_id` in the :ref:`fly example <brian2_fly_example>`. Readers ignore the fields they do not use.
-* Circuits written before these fields were defined, or before `synapse_class` became mandatory, may lack them. Readers should treat a missing text field as "N/A", and a population without `x`, `y`, `z` as having no positions.
+* Readers should treat a missing text field as "N/A", a `synapse_class` other than "EXC" or "INH" as unknown, and a population without `x`, `y`, `z` as having no positions.
 
 A population derived from another one, e.g. by simplifying a `biophysical` population, keeps from its source, with unchanged values:
 
@@ -419,9 +423,9 @@ The nodes files doesn't contain much information per node, since most of the val
     /nodes/drosophila/0/model_type Dataset {127400}
     /nodes/drosophila/node_type_id Dataset {127400}
 
-This circuit predates the :ref:`descriptive fields <brian2_descriptive_fields>`.
-Written today, it would also have `/0/mtype`, `/0/etype` and `/0/synapse_class`, "N/A" where unknown, as `@library` enumerations.
-It has no positions, so it has no `x`, `y`, `z`.
+Later FlyWire exports (v783) also store :ref:`descriptive fields <brian2_descriptive_fields>`: `x`, `y`, `z` and `synapse_class`, with "[unknown]" for neurons of unknown sign.
+They also store FlyWire annotations such as `super_class`, `cell_class` and `side` as `@library` enumerations, and their node sets select on them.
+The population is built from the connectome, not derived from a `biophysical` one, so it has no `mtype` or `etype`.
 
 
 Edges
