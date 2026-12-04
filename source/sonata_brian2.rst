@@ -177,7 +177,7 @@ These are the fields of a `brian2_point` population - it has the `type` of `bria
     /0                 model_template                  utf8       Mandatory    The neuron model template, as `json:<name>`; the same for all nodes of the population (an `@library` enumeration is recommended).
     /0                 model_type                      utf8       Mandatory    `brian2_point`
     /0/dynamics_params ...                             float32    Conditional  Per-node values of the template's `dynamics_params`; mandatory for each name the template lists.
-    /0                 x, y, z                         float32    Conditional  Position of the center of the soma in µm, as for `biophysical` nodes.
+    /0                 x, y, z                         float32/64 Conditional  Position of the center of the soma in µm, as for `biophysical` nodes; float32 or float64, as in the source.
                                                                                Mandatory when the nodes have positions, e.g. when the population is derived from a `biophysical` one.
     /0                 mtype                           utf8       Conditional  Morphological type of the node. "N/A" if unknown.
                                                                                Mandatory when the population is derived from a `biophysical` or `point_neuron` one, see below.
