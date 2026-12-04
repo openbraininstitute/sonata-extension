@@ -176,8 +176,19 @@ These are the fields of a `brian2_point` population - it has the `type` of `bria
     ================== =============================== ========== ============ =========================================================================================
     /0                 model_template                  utf8       Mandatory    The neuron model template, as `json:<name>`; the same for all nodes of the population (an `@library` enumeration is recommended).
     /0                 model_type                      utf8       Mandatory    `brian2_point`
-    /0                 synapse_class                   utf8       Optional     Whether the neuron is excitatory or inhibitory: "EXC" or "INH". The simulator does not read it.
     /0/dynamics_params ...                             float32    Conditional  Per-node values of the template's `dynamics_params`; mandatory for each name the template lists.
+    /0                 x, y, z                         float32/64 Conditional  Position of the center of the soma in µm, as for `biophysical` nodes; float32 or float64, as in the source.
+                                                                               Mandatory when the nodes have positions, e.g. when the population is derived from a `biophysical` one.
+    /0                 mtype                           utf8       Conditional  Morphological type of the node. "N/A" if unknown.
+                                                                               Mandatory when the population is derived from a `biophysical` or `point_neuron` one, see below.
+    /0                 etype                           utf8       Conditional  Electrical type of the node. "N/A" if unknown.
+                                                                               Mandatory when the population is derived from a `biophysical` or `point_neuron` one.
+    /0                 synapse_class                   utf8       Conditional  Whether the neuron is excitatory or inhibitory: "EXC" or "INH", or "N/A" if unknown.
+                                                                               Mandatory when the population is derived from a `biophysical` or `point_neuron` one.
+    /0                 layer                           utf8       Optional     Layer of the neuron.
+    /0                 region                          utf8       Optional     Brain region of the cell.
+    /0                 hemisphere                      utf8       Optional     "left" or "right" hemisphere.
+    /0                 morph_class                     utf8       Optional     "PYR" or "INT", the class of the neuron the node was derived from. "N/A" if unknown.
     /                  node_type_id                    int        Mandatory    The node type, or -1 when the circuit has no node types file.
     ================== =============================== ========== ============ =========================================================================================
 
@@ -185,6 +196,31 @@ Values in the `model_template` `dynamics_params` section are read from the `dyna
 For the example model template above, there would be `/0/dynamics_params/v_th`.
 
 `virtual` populations follow the :ref:`virtual population <virtual_node_type>` fields of the technical description; they need no model template.
+
+.. _brian2_descriptive_fields:
+
+Descriptive fields
+******************
+
+`x`, `y`, `z`, `mtype`, `etype`, `synapse_class`, `layer`, `region`, `hemisphere` and `morph_class` describe the neurons, with the same meaning as for the `biophysical` and `point_neuron` nodes of :doc:`sonata_tech`.
+The simulator does not read them.
+Tools that show, group or select nodes use them, and so do node sets.
+
+* `x`, `y` and `z` are numbers. A population whose nodes have no positions, such as a hand-built network, leaves them out rather than making them up.
+* The text fields should be `@library` enumerations, whatever their number of values.
+* A population that is not derived from a `biophysical` or `point_neuron` one, e.g. a network built from a connectome, may leave out any of these fields, and may mark unknown values with its source's own label, e.g. "[unknown]".
+* Other fields are allowed, e.g. `flywire_id` in the :ref:`fly example <brian2_fly_example>`. Readers ignore the fields they do not use.
+* Readers should treat a missing text field as "N/A", a `synapse_class` other than "EXC" or "INH" as unknown, and a population without `x`, `y`, `z` as having no positions.
+
+A population derived from another one, e.g. by simplifying a `biophysical` population, keeps from its source, with unchanged values:
+
+* the descriptive fields above;
+* every other field that a node set of the circuit filters on, apart from the keys `population` and `node_id`, so that each node set selects the same nodes.
+
+It leaves out the other fields of the detailed model: `morphology`, `morphology_producer`, `orientation_[w|x|y|z]`, `rotation_angle_[x|y|z]axis`, `me_combo`, the mini frequencies, and the `biophysical` entries of `/0/dynamics_params` (`threshold_current`, `holding_current`, `input_resistance`, `resting_potential`, `AIS_scaler`).
+`/0/dynamics_params` holds only the per-node values of the template's `dynamics_params`.
+
+A `virtual` population may keep the fields of its source, e.g. the positions of thalamic fibres. A derived one keeps them unchanged, except the fields of the detailed model, which it leaves out as above.
 
 Edges
 -----
@@ -319,6 +355,8 @@ Ex: disconnecting the sugar neurons from the rest of the circuit between 200 and
 Examples
 ========
 
+.. _brian2_fly_example:
+
 FlyWire
 -------
 
@@ -384,6 +422,10 @@ The nodes files doesn't contain much information per node, since most of the val
     /nodes/drosophila/0/model_template Dataset {127400}
     /nodes/drosophila/0/model_type Dataset {127400}
     /nodes/drosophila/node_type_id Dataset {127400}
+
+These are the files of the FlyWire v630 export. The v783 export also stores :ref:`descriptive fields <brian2_descriptive_fields>`: `x`, `y`, `z` and `synapse_class`, with "[unknown]" for neurons of unknown sign.
+They also store FlyWire annotations such as `super_class`, `cell_class` and `side` as `@library` enumerations, and their node sets select on them.
+The population is built from the connectome, not derived from a `biophysical` one, so it has no `mtype` or `etype`.
 
 
 Edges
@@ -558,7 +600,19 @@ Nodes
     /nodes/S1nonbarrel_neurons/0/@library/model_type Dataset {1}
     /nodes/S1nonbarrel_neurons/0/model_template Dataset {n}
     /nodes/S1nonbarrel_neurons/0/model_type Dataset {n}
+    /nodes/S1nonbarrel_neurons/0/@library/etype Dataset {...}
+    /nodes/S1nonbarrel_neurons/0/@library/layer Dataset {...}
+    /nodes/S1nonbarrel_neurons/0/@library/mtype Dataset {...}
+    /nodes/S1nonbarrel_neurons/0/@library/region Dataset {...}
+    /nodes/S1nonbarrel_neurons/0/@library/synapse_class Dataset {...}
+    /nodes/S1nonbarrel_neurons/0/x Dataset {n}
+    /nodes/S1nonbarrel_neurons/0/y Dataset {n}
+    /nodes/S1nonbarrel_neurons/0/z Dataset {n}
+    /nodes/S1nonbarrel_neurons/0/mtype Dataset {n}
+    /nodes/S1nonbarrel_neurons/0/etype Dataset {n}
     /nodes/S1nonbarrel_neurons/0/synapse_class Dataset {n}
+    /nodes/S1nonbarrel_neurons/0/layer Dataset {n}
+    /nodes/S1nonbarrel_neurons/0/region Dataset {n}
     /nodes/S1nonbarrel_neurons/0/dynamics_params/C_m Dataset {n}
     /nodes/S1nonbarrel_neurons/0/dynamics_params/g_L Dataset {n}
     [... one dataset per entry of the template's dynamics_params ...]
