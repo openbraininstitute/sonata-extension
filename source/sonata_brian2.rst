@@ -217,10 +217,10 @@ A population derived from another one, e.g. by simplifying a `biophysical` popul
 * the descriptive fields above;
 * every other field that a node set of the circuit filters on, apart from the keys `population` and `node_id`, so that each node set selects the same nodes.
 
-It leaves out the other fields of the detailed model: `morphology`, `orientation_[w|x|y|z]`, `rotation_angle_[x|y|z]axis`, `me_combo`, the mini frequencies, and the `biophysical` entries of `/0/dynamics_params` (`threshold_current`, `holding_current`, `input_resistance`, `resting_potential`, `AIS_scaler`).
+It leaves out the other fields of the detailed model: `morphology`, `morphology_producer`, `orientation_[w|x|y|z]`, `rotation_angle_[x|y|z]axis`, `me_combo`, the mini frequencies, and the `biophysical` entries of `/0/dynamics_params` (`threshold_current`, `holding_current`, `input_resistance`, `resting_potential`, `AIS_scaler`).
 `/0/dynamics_params` holds only the per-node values of the template's `dynamics_params`.
 
-A `virtual` population may keep the fields of its source, e.g. the positions of thalamic fibres, and a derived one keeps them unchanged.
+A `virtual` population may keep the fields of its source, e.g. the positions of thalamic fibres. A derived one keeps them unchanged, except the fields of the detailed model, which it leaves out as above.
 
 Edges
 -----
