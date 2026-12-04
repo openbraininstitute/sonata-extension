@@ -98,14 +98,23 @@ Neuron population, ``type`` ``nest_point``:
 
 .. table::
 
-    ================== =============================== ========== ===========================================================
-    Group              Field                           Type       Description
-    ================== =============================== ========== ===========================================================
-    /0                 model_template                  utf8       Model template name
-    /0                 model_type                      utf8       ``nest_point``
-    /0/dynamics_params ...                             float32    Per-node values of the template's ``dynamics_params``
-    /                  node_type_id                    int        Set to -1, or the source node type id
-    ================== =============================== ========== ===========================================================
+    ================== =============================== ========== ============= ===========================================================
+    Group              Field                           Type       Requirement   Description
+    ================== =============================== ========== ============= ===========================================================
+    /0                 model_template                  utf8       Mandatory     Model template name
+    /0                 model_type                      utf8       Mandatory     ``nest_point``
+    /0/dynamics_params ...                             float32    Conditional   Per-node values of the template's ``dynamics_params``; one dataset for each name the template lists
+    /0                 x, y, z                         float32    Conditional   Position of the center of the soma in µm, as for ``biophysical`` nodes.
+                                                                                Mandatory when the nodes have positions, e.g. when the population is derived from a ``biophysical`` one
+    /0                 mtype                           utf8       Mandatory     Morphological type of the node. "N/A" if unknown
+    /0                 etype                           utf8       Mandatory     Electrical type of the node. "N/A" if unknown
+    /0                 synapse_class                   utf8       Mandatory     Whether the neuron is excitatory or inhibitory: "EXC" or "INH", or "N/A" if unknown
+    /0                 layer                           utf8       Optional      Layer of the neuron
+    /0                 region                          utf8       Optional      Brain region of the cell
+    /0                 hemisphere                      utf8       Optional      "left" or "right" hemisphere
+    /0                 morph_class                     utf8       Optional      "PYR" or "INT", the class of the neuron the node was derived from. "N/A" if unknown
+    /                  node_type_id                    int        Mandatory     Set to -1, or the source node type id
+    ================== =============================== ========== ============= ===========================================================
 
 Values are applied in order: ``params``, then ``dynamics_params``.
 
@@ -124,6 +133,27 @@ Virtual (input) population, ``type`` ``virtual``, with the same fields as the vi
     ================== =============================== ========== ============= ===========================================================
 
 When there is no applicable model template for a given model type (i.e. ``model_type=virtual``) the ``model_template`` field should be omitted. NEST creates no nodes for a virtual population and does not use a model template for it. Its spikes come from the ``synapse_replay`` inputs (see :ref:`Simulation Config <nest_inputs>`) and are delivered through the edge populations whose source it is.
+
+.. _nest_descriptive_fields:
+
+Descriptive fields
+~~~~~~~~~~~~~~~~~~
+
+``x``, ``y``, ``z``, ``mtype``, ``etype``, ``synapse_class``, ``layer``, ``region``, ``hemisphere`` and ``morph_class`` describe the neurons, with the same meaning as for the ``biophysical`` and ``point_neuron`` nodes of :doc:`sonata_tech`. NEST does not read them. Tools that show, group or select nodes use them, and so do node sets.
+
+* ``x``, ``y`` and ``z`` are numbers. A population whose nodes have no positions, such as a hand-built network, leaves them out rather than making them up.
+* The text fields should be ``@library`` enumerations, whatever their number of values.
+* Other fields are allowed, e.g. an identifier from the source dataset. Readers ignore the fields they do not use.
+* Circuits written before these fields were defined may lack them. Readers should treat a missing text field as "N/A", and a population without ``x``, ``y``, ``z`` as having no positions.
+
+A population derived from another one, e.g. by simplifying a ``biophysical`` population, keeps from its source, with unchanged values:
+
+* the descriptive fields above;
+* every other field that a node set of the circuit filters on, apart from the keys ``population`` and ``node_id``, so that each node set selects the same nodes.
+
+It leaves out the other fields of the detailed model: ``morphology``, ``orientation_[w|x|y|z]``, ``rotation_angle_[x|y|z]axis``, ``me_combo``, the mini frequencies, and the ``biophysical`` entries of ``/0/dynamics_params`` (``threshold_current``, ``holding_current``, ``input_resistance``, ``resting_potential``, ``AIS_scaler``). ``/0/dynamics_params`` holds only the per-node values of the template's ``dynamics_params``.
+
+A ``virtual`` population may keep the fields of its source, e.g. the positions of thalamic fibres, and a derived one keeps them unchanged.
 
 .. _nest_edges:
 
@@ -298,6 +328,8 @@ Circuits in the `NEST SONATA format <https://nest-simulator.readthedocs.io/en/st
       - one model template per edge type (``nest:`` prefix added); ``/0/model_template`` set from ``edge_type_id``; ``params`` are the CSV ``delay``/``syn_weight`` (as ``delay``/``weight``) and the other CSV columns that NEST sets as parameters of the synapse model, with the parameters of the ``dynamics_params`` JSON on top, which win on conflicts as in NEST
     * - other node types CSV columns (e.g. ``ei``, ``model_name``)
       - per-node attributes under ``/0``: a column that is a number in every type is stored as a number, any other as an ``@library`` enumeration; ``NULL`` and empty values are dropped, and types without a value get NaN or an empty string; a dataset already stored per node in the HDF5 file takes precedence; NEST does not use them
+    * - no ``mtype``, ``etype`` or ``synapse_class`` in the node types CSV or the HDF5 file
+      - ``/0/mtype``, ``/0/etype`` and ``/0/synapse_class`` of each ``nest_point`` population set to "N/A", see :ref:`Descriptive fields <nest_descriptive_fields>`
     * - other edge types CSV columns (e.g. ``source_query``, ``target_query``)
       - per-edge attributes under ``/0``, with the same rules; NEST does not use them. A column that is a parameter of the synapse model is not an attribute but a template ``params`` entry, see the row above
     * - per-edge ``delay``, ``syn_weight``
@@ -543,7 +575,7 @@ Each type row becomes one model template. The CSV model gets the ``nest:`` prefi
 
 ``node_sets.json`` has one node set per population, and a compound node set ``input_targets`` with the target populations of the edges that leave ``input``: ``{"exc": {"population": "exc"}, "input": {"population": "input"}, "input_targets": ["exc"]}``.
 
-In the HDF5 files, ``node_type_id`` and ``edge_type_id`` are kept and ``/0/model_template`` (and ``/0/model_type`` for nodes) are added as ``@library`` enumerations. The per-edge values that override the synapse model move into ``/0/dynamics_params``:
+In the HDF5 files, ``node_type_id`` and ``edge_type_id`` are kept and ``/0/model_template`` (and ``/0/model_type`` for nodes) are added as ``@library`` enumerations. The neurons get ``/0/mtype``, ``/0/etype`` and ``/0/synapse_class``, "N/A" since the NEST SONATA circuit has none of them. The per-edge values that override the synapse model move into ``/0/dynamics_params``:
 
 .. code-block:: text
 
@@ -554,6 +586,12 @@ In the HDF5 files, ``node_type_id`` and ``edge_type_id`` are kept and ``/0/model
     /nodes/exc/0/model_template                   [1, 1, 0, 0]
     /nodes/exc/0/@library/model_template          ["adaptive_type1", "iaf_psc_alpha_type0"]
     /nodes/exc/0/dynamics_params/V_m              [-70.0, -68.0, -65.0, -72.0]
+    /nodes/exc/0/mtype                            [0, 0, 0, 0]
+    /nodes/exc/0/@library/mtype                   ["N/A"]
+    /nodes/exc/0/etype                            [0, 0, 0, 0]
+    /nodes/exc/0/@library/etype                   ["N/A"]
+    /nodes/exc/0/synapse_class                    [0, 0, 0, 0]
+    /nodes/exc/0/@library/synapse_class           ["N/A"]
 
     input_nodes.h5
     /nodes/input/node_type_id                     [0, 0]
@@ -606,6 +644,8 @@ Summary of the changes
       - unchanged in ``/0``
     * - per-node ``/0/dynamics_params/V_m``
       - unchanged, and declared with its unit in the template's ``dynamics_params``
+    * - no ``mtype``, ``etype`` or ``synapse_class``
+      - ``/0/mtype``, ``/0/etype`` and ``/0/synapse_class`` of ``exc`` set to "N/A"
     * - per-edge ``U`` and ``receptor_type`` in ``/0``
       - moved to ``/0/dynamics_params``; ``u`` is added with the values of ``U``, because the template declares ``u`` and NEST SONATA exporters set the initial ``u`` to the per-edge ``U``
     * - ``inputs`` ``input_spikes`` (``module`` ``h5``, ``input_file``)
