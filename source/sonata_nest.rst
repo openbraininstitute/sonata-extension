@@ -98,14 +98,26 @@ Neuron population, ``type`` ``nest_point``:
 
 .. table::
 
-    ================== =============================== ========== ===========================================================
-    Group              Field                           Type       Description
-    ================== =============================== ========== ===========================================================
-    /0                 model_template                  utf8       Model template name
-    /0                 model_type                      utf8       ``nest_point``
-    /0/dynamics_params ...                             float32    Per-node values of the template's ``dynamics_params``
-    /                  node_type_id                    int        Set to -1, or the source node type id
-    ================== =============================== ========== ===========================================================
+    ================== =============================== ========== ============= ===========================================================
+    Group              Field                           Type       Requirement   Description
+    ================== =============================== ========== ============= ===========================================================
+    /0                 model_template                  utf8       Mandatory     Model template name
+    /0                 model_type                      utf8       Mandatory     ``nest_point``
+    /0/dynamics_params ...                             float32    Conditional   Per-node values of the template's ``dynamics_params``; one dataset for each name the template lists
+    /0                 x, y, z                         float32/64 Conditional   Position of the center of the soma in µm, as for ``biophysical`` nodes; float32 or float64, as in the source.
+                                                                                Mandatory when the nodes have positions, e.g. when the population is derived from a ``biophysical`` one
+    /0                 mtype                           utf8       Conditional   Morphological type of the node. "N/A" if unknown.
+                                                                                Mandatory when the population is derived from a ``biophysical`` or ``point_neuron`` one, see below
+    /0                 etype                           utf8       Conditional   Electrical type of the node. "N/A" if unknown.
+                                                                                Mandatory when the population is derived from a ``biophysical`` or ``point_neuron`` one
+    /0                 synapse_class                   utf8       Conditional   Whether the neuron is excitatory or inhibitory: "EXC" or "INH", or "N/A" if unknown.
+                                                                                Mandatory when the population is derived from a ``biophysical`` or ``point_neuron`` one
+    /0                 layer                           utf8       Optional      Layer of the neuron
+    /0                 region                          utf8       Optional      Brain region of the cell
+    /0                 hemisphere                      utf8       Optional      "left" or "right" hemisphere
+    /0                 morph_class                     utf8       Optional      "PYR" or "INT", the class of the neuron the node was derived from. "N/A" if unknown
+    /                  node_type_id                    int        Mandatory     Set to -1, or the source node type id
+    ================== =============================== ========== ============= ===========================================================
 
 Values are applied in order: ``params``, then ``dynamics_params``.
 
@@ -124,6 +136,28 @@ Virtual (input) population, ``type`` ``virtual``, with the same fields as the vi
     ================== =============================== ========== ============= ===========================================================
 
 When there is no applicable model template for a given model type (i.e. ``model_type=virtual``) the ``model_template`` field should be omitted. NEST creates no nodes for a virtual population and does not use a model template for it. Its spikes come from the ``synapse_replay`` inputs (see :ref:`Simulation Config <nest_inputs>`) and are delivered through the edge populations whose source it is.
+
+.. _nest_descriptive_fields:
+
+Descriptive fields
+~~~~~~~~~~~~~~~~~~
+
+``x``, ``y``, ``z``, ``mtype``, ``etype``, ``synapse_class``, ``layer``, ``region``, ``hemisphere`` and ``morph_class`` describe the neurons, with the same meaning as for the ``biophysical`` and ``point_neuron`` nodes of :doc:`sonata_tech`. NEST does not read them. Tools that show, group or select nodes use them, and so do node sets.
+
+* ``x``, ``y`` and ``z`` are numbers. A population whose nodes have no positions, such as a hand-built network, leaves them out rather than making them up.
+* The text fields should be ``@library`` enumerations, whatever their number of values.
+* A population that is not derived from a ``biophysical`` or ``point_neuron`` one, e.g. a network built from a connectome, may leave out any of these fields, and may mark unknown values with its source's own label, e.g. "[unknown]".
+* Other fields are allowed, e.g. an identifier from the source dataset. Readers ignore the fields they do not use.
+* Readers should treat a missing text field as "N/A", a ``synapse_class`` other than "EXC" or "INH" as unknown, and a population without ``x``, ``y``, ``z`` as having no positions.
+
+A population derived from another one, e.g. by simplifying a ``biophysical`` population, keeps from its source, with unchanged values:
+
+* the descriptive fields above;
+* every other field that a node set of the circuit filters on, apart from the keys ``population`` and ``node_id``, so that each node set selects the same nodes.
+
+It leaves out the other fields of the detailed model: ``morphology``, ``morphology_producer``, ``orientation_[w|x|y|z]``, ``rotation_angle_[x|y|z]axis``, ``me_combo``, the mini frequencies, and the ``biophysical`` entries of ``/0/dynamics_params`` (``threshold_current``, ``holding_current``, ``input_resistance``, ``resting_potential``, ``AIS_scaler``). ``/0/dynamics_params`` holds only the per-node values of the template's ``dynamics_params``.
+
+A ``virtual`` population may keep the fields of its source, e.g. the positions of thalamic fibres. A derived one keeps them unchanged, except the fields of the detailed model, which it leaves out as above.
 
 .. _nest_edges:
 
