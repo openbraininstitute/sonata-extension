@@ -114,6 +114,8 @@ The simulator applies the corrections only when the ``electrical`` edge populati
 
 The corrections are calibrated for a specific gap junction conductance and for the exact set of gap junctions of the circuit.
 Changing the ``conductance`` of the ``electrical`` edges, or extracting a sub-circuit which removes gap junctions of the corrected cells, invalidates them.
+They are also calibrated for a specific baseline: the resting membrane potential the cells have without gap junctions, under the simulation conditions used for the calibration (for example, without any holding current input).
+Simulations must use the same conditions: an additional constant input, such as the ``hyperpolarizing`` input that injects ``holding_current``, invalidates them.
 
 
 
