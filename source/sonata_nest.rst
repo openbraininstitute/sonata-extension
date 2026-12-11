@@ -104,6 +104,8 @@ Neuron population, ``type`` ``nest_point``:
     /0                 model_template                  utf8       Mandatory     Model template name
     /0                 model_type                      utf8       Mandatory     ``nest_point``
     /0/dynamics_params ...                             float32    Conditional   Per-node values of the template's ``dynamics_params``; one dataset for each name the template lists
+    /0                 C_m                             float32/64 Conditional   Membrane capacitance in pF of the nodes whose template's ``model`` is ``nest:izhikevich``.
+                                                                                Mandatory on those nodes and ignored on the others, see below
     /0                 x, y, z                         float32/64 Conditional   Position of the center of the soma in µm, as for ``biophysical`` nodes; float32 or float64, as in the source.
                                                                                 Mandatory when the nodes have positions, e.g. when the population is derived from a ``biophysical`` one
     /0                 mtype                           utf8       Conditional   Morphological type of the node. "N/A" if unknown.
@@ -120,6 +122,8 @@ Neuron population, ``type`` ``nest_point``:
     ================== =============================== ========== ============= ===========================================================
 
 Values are applied in order: ``params``, then ``dynamics_params``.
+
+The ``nest:izhikevich`` model has no capacitance: it adds an input current, in pA, to ``dV_m/dt``, in mV/ms, as it is. Its nodes therefore store their capacitance in ``/0/C_m``, outside ``/0/dynamics_params`` because it is not a parameter of the model and NEST would refuse it. NEST does not read ``/0/C_m``; a current clamp needs it, see :ref:`Current clamps <nest_current_clamps>`. Writers store it on every ``nest:izhikevich`` node. Whether a clamp acts on a node depends on the simulation config, so readers report a missing ``/0/C_m`` only when one does, and a circuit without it stays valid for runs without clamps. On the nodes of other models, e.g. in a mixed population, ``/0/C_m`` is ignored.
 
 ``/0/model_type`` is mandatory, as for the node populations of :doc:`sonata_tech`, and equals the ``type`` of the population in the circuit config. NEST does not read it. It makes the node file self-describing and lets node sets select on it.
 
@@ -214,10 +218,14 @@ The ``node_set`` of an input selects the nodes it acts on, as in :doc:`sonata_si
 
 Other modules, and ``compartment_set``, are not supported.
 
+.. _nest_current_clamps:
+
 Current clamps
 **************
 
 The amplitudes are in nA, as in :doc:`sonata_simulation`, and NEST takes pA: NEST multiplies them by 1000. The currents of the inputs that act on the same node add up. The nodes of ``virtual`` populations in the ``node_set`` are ignored, and a ``node_set`` without any ``nest_point`` node is an error. The current is zero before ``delay`` and from ``delay + duration`` on, and between them it is the one below. NEST works in steps of ``run.dt``: it rounds ``delay`` and the other times to the nearest step, sets the current at the start of each step, and cannot inject before its second step, so a window that starts earlier starts at ``2 * run.dt``.
+
+On a node whose template's ``model`` is ``nest:izhikevich``, the current, in pA, is divided by the node's ``/0/C_m``, in pF, so that it adds mV/ms to ``dV_m/dt``, consistent with delta-synapse weights, which are ``V_m`` jumps in mV. A simulator does it by connecting the current generator to the node with the weight ``1 / C_m``. A current clamp whose ``node_set`` has such nodes without ``/0/C_m`` is an error. On the nodes of every other model, ``nestml:`` ones included, the weight is 1 and the model takes the current as it defines it. This is intended: the other NEST models without ``C_m`` take no current in pA, so a rule with ``/0/C_m`` would not fit them. ``ht_neuron`` takes its currents in mV, and ``iaf_chs_2007`` takes none, since NEST refuses to connect a current generator to it.
 
 .. list-table::
     :header-rows: 1
