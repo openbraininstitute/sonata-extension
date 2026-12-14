@@ -265,6 +265,8 @@ The simulation config's `inputs` are applied as follows; the `node_set` of an in
 
 Other modules, and `compartment_set`, are not supported.
 
+The current of a `current_clamp` is zero before `delay` and from `delay + duration` on, and between them it follows the :doc:`base specification <sonata_simulation>`. Brian2 works in steps of `run.dt`: it rounds `delay` and the other times to the nearest step and sets the current at the start of each step, so a ramp takes the value it has at the start of the step.
+
 Poisson Spike
 *************
 
