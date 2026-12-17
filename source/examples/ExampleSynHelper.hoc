@@ -1,0 +1,109 @@
+/**
+ * @file ExampleSynHelper.hoc
+ * @brief Synapse helper for the ExampleSyn mechanism, written as a template
+ *        for circuit-provided synapse models.
+ *
+ * To make a helper for another mechanism, copy this file and:
+ *   1. rename the file and the template to <Name>Helper (file <Name>Helper.hoc,
+ *      template <Name>Helper), and the two globals to <Name>Helper_...
+ *      Template names are global in NEURON: <Name> must not be used by any
+ *      other helper loaded in the same simulation (AMPANMDA, GABAAB,
+ *      GluSynapse and Exp2Syn are taken by the simulators' own helpers).
+ *      Naming it after the mechanism, e.g. <Mechanism>Helper, is safest.
+ *   2. edit the lines marked MODEL.
+ *   3. put it in the models_dir of the edge population, and the MOD file in
+ *      its mechanisms_dir. Set the model_template of the edges that use it to
+ *      "hoc:<Name>".
+ *
+ * For every synapse, the simulator pushes the target section (it becomes the
+ * currently accessed section) and calls:
+ *
+ *     new ExampleSynHelper(tgid, synParams, x, synapseID, baseSeed, spopid, tpopid)
+ *
+ * It then uses the public objref `synapse` as the target of the NetCons of
+ * the presynaptic cell, of replay and of spontaneous minis. The NetCon weight
+ * is set by the simulator to the edge `conductance` times the connection
+ * weight factor: do not apply the weight here.
+ */
+
+// Extra edge attributes this helper reads, separated by ";". They must be
+// numeric attributes of the edge population, read from /0/dynamics_params/<name>,
+// else from /0/<name> (edges of other models hold filler values). Each one is
+// passed in synParams under its SONATA name.
+// Leave empty ("") if the helper reads only the standard fields.
+strdef ExampleSynHelper_NeededAttributes
+ExampleSynHelper_NeededAttributes = "rise_time;reversal_potential"  // MODEL
+
+// Fields to scale like U with the extracellular calcium Hill factor (when the
+// simulation sets conditions.extracellular_calcium and the edges have
+// u_hill_coefficient). Separated by ";". Usually empty.
+strdef ExampleSynHelper_UHillScaleVariables
+ExampleSynHelper_UHillScaleVariables = ""  // MODEL
+
+// Provided by the simulator; only getSynapseSeed() can be relied upon.
+{load_file("RNGSettings.hoc")}
+
+begintemplate ExampleSynHelper
+
+objref synapse
+public synapse
+
+/**
+ * @param $1 tgid       Simulator gid of the post-synaptic cell + 1. For seeding only.
+ * @param $o2 synParams Parameters of this synapse, with attribute access:
+ *                      weight, U, D, F, DTC, synType, nrrp, conductance_ratio,
+ *                      u_hill_coefficient, delay, location, plus the
+ *                      attributes listed in ExampleSynHelper_NeededAttributes.
+ * @param $3 x          Position of the synapse along the current section, 0 <= x <= 1.
+ * @param $4 synapseID  Id of the synapse, unique for the post-synaptic cell within
+ *                      its edge population.
+ * @param $5 baseSeed   run.random_seed. Not needed: the simulator already uses it as
+ *                      the Random123 global index.
+ * @param $6 spopid     Id of the source node population (a hash of its name).
+ * @param $7 tpopid     Id of the target node population.
+ */
+proc init() { local tgid, x, synapseID, baseSeed, spopid, tpopid, seed2  localobj synParams, rngInfo
+    tgid = $1
+    synParams = $o2
+    x = $3
+    synapseID = $4
+    baseSeed = $5
+    if (numarg() >= 7) {
+        spopid = $6
+        tpopid = $7
+    } else {
+        spopid = 0
+        tpopid = 1
+    }
+
+    // 1. Create the point process on the currently accessed section.
+    synapse = new ExampleSyn(x)  // MODEL
+
+    // 2. Set the mechanism parameters from the edge attributes.  MODEL
+    synapse.tau_d = synParams.DTC
+    synapse.tau_r = synParams.rise_time
+    synapse.e = synParams.reversal_potential
+    synapse.Use = abs(synParams.U)
+    synapse.Dep = abs(synParams.D)
+    synapse.Fac = abs(synParams.F)
+
+    // The simulator does not apply conductance_scale_factor to this model.
+    // Apply it here if the mechanism has such a ratio, e.g.:  MODEL
+    // if (synParams.conductance_ratio >= 0) {
+    //     synapse.NMDA_ratio = synParams.conductance_ratio
+    // }
+
+    // 3. Stochastic mechanisms only: seed every random stream, so that each
+    //    synapse gets its own stream and runs are reproducible.  MODEL
+    //    With a setRNG() procedure (as in ProbAMPANMDA_EMS):
+    //        rngInfo = new RNGSettings()
+    //        seed2 = spopid*65536 + tpopid + rngInfo.getSynapseSeed() + 300
+    //        synapse.setRNG(tgid + 250, synapseID + 100, seed2)
+    //    With an NMODL RANDOM variable (NEURON >= 9), here named rng:
+    //        synapse.rng.set_ids(tgid + 250, synapseID + 100, seed2)
+
+    // 4. Identify the synapse; spontaneous minis and synapse reports use it.
+    synapse.synapseID = synapseID
+}
+
+endtemplate ExampleSynHelper

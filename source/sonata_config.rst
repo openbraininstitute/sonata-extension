@@ -75,6 +75,12 @@ They can be found also under :ref:`populations <population_config_dict>` where i
                                                     This is used in concatenation with the `model_template` property (see :doc:`sonata_tech`) to retrieve the path.
                                                     For Brian2 and NEST circuits it holds the templates of both neuron and edge populations (see :doc:`sonata_brian2` and :doc:`sonata_nest`).
    mechanisms_dir                  Optional         Path to the MOD files for mechanisms which may need to be compiled in advance, depending on implementation.
+                                                    For `chemical` edge populations, it holds the MOD files of the synapse models that the edges name in `model_template` (see :ref:`circuit_synapse_models`).
+                                                    Simulators compile the `mechanisms_dir` of all node and edge populations.
+   models_dir                      Optional         Path to the model files of the population.
+                                                    For `chemical` edge populations, it holds the helper HOC files of the synapse models that the edges name in `model_template` (see :doc:`synapse_helpers`).
+                                                    It is mandatory for an edge population whose edges name such a model.
+                                                    Node populations keep their templates in `biophysical_neuron_models_dir` or `point_neuron_models_dir`.
    vasculature_file                Optional         Path to the .h5 file containing the vasculature morphology.
                                                     Only for `vasculature` node populations where it is mandatory.
    vasculature_mesh                Optional         Path to the .obj file containing the mesh of a vasculature morphology.
