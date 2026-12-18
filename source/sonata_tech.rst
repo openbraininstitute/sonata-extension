@@ -392,7 +392,7 @@ Synapse models shipped with the circuit
 
 The optional ``model_template`` of a ``chemical`` edge names its synapse model, as an index into ``/0/@library/model_template``:
 
-- ``hoc:<Name>``: a model shipped with the circuit.
+- ``hoc:<Name>``: a model shipped with the circuit. ``<Name>`` is a HOC identifier (letters, digits and underscores, not starting with a digit).
   Its helper ``<Name>Helper.hoc`` is in the ``models_dir`` of the population, and its MOD file in the ``mechanisms_dir`` of the population (see :doc:`sonata_config` and :doc:`synapse_helpers`).
 - An empty string: the simulator's default model, chosen by ``syn_type_id``.
 
@@ -414,10 +414,10 @@ A simulator stops with an error when:
 
 - the ``models_dir`` of the population has no ``<Name>Helper.hoc`` for a ``hoc:<Name>`` of the library;
 - ``<Name>`` is the name of a helper of the simulator (see :doc:`synapse_helpers`);
-- a library value is neither empty nor ``hoc:<Name>``;
+- a library value is neither empty nor ``hoc:<Name>``, with ``<Name>`` a HOC identifier;
 - an attribute that a helper lists is neither in ``/0/dynamics_params`` nor in ``/0``;
 - the Tsodyks-Markram fields are missing and an edge uses a default model;
-- populations name the same model with different helper files.
+- populations ship different helper files for the same model.
 
 For example, an edge population with two models shipped with the circuit, and edges using the default models::
 

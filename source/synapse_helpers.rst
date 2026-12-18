@@ -54,6 +54,7 @@ Helper template
 
 A helper is a HOC file named ``<Name>Helper.hoc`` that defines the template ``<Name>Helper``.
 ``<Name>`` is the name of the model, as edges give it in ``model_template`` (``hoc:<Name>``) and connection overrides in ``modoverride``.
+It is a HOC identifier: letters, digits and underscores, not starting with a digit. It has no path, so the helper is a file of ``models_dir``.
 Its constructor takes:
 
 .. table::
@@ -177,5 +178,5 @@ Limits
 - Helpers create the synapses of ``chemical`` edge populations, and of ``Exp2Syn_synapse`` populations through ``modoverride`` ``Exp2Syn``.
   The simulator creates the other edge types itself.
 - A synapse driven by the presynaptic membrane potential rather than by spikes, such as a graded synapse, cannot be created by a helper: the simulator has to transfer the presynaptic potential.
-- Template and mechanism names are global in NEURON: populations that name the same model must resolve it to the same helper file.
+- Template and mechanism names are global in NEURON: populations can each ship a copy of a helper, but the copies must be identical.
 - Extra edge attributes are datasets of the whole edge population: edges of other models hold filler values.
