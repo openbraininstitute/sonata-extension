@@ -9,5 +9,6 @@ mechanisms, neuro-glia-vasculature extensions, and frequently asked questions.
 
    hoc-emodel
    mod_files
+   synapse_helpers
    NGV
    faq

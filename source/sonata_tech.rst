@@ -321,11 +321,11 @@ Group column represents the HDF group where the dataset is located under /<popul
     /0            ``efferent_segment_id``       uint       Optional    Numerical index of the section of the cell (soma is index 0).
     /0            ``efferent_segment_offset``   float32    Optional    If triple synapse addressing is being used, the offset within the segment in µm.  See :ref:`faq`.
     /0            ``conductance``               float32    Mandatory   The conductance of the synapse (nanosiemens); also referred to as ``g_syn``
-    /0            ``decay_time``                float32    Mandatory   The decay time of the synapse (milliseconds).
-    /0            ``depression_time``           float32    Mandatory   The depression time constant of the synapse (milliseconds), also referred to as ``d_syn``.
-    /0            ``facilitation_time``         float32    Mandatory   The facilitation time constant of the synapse (milliseconds), also referred to as ``f_syn``.
-    /0            ``u_syn``                     float32    Mandatory   The ``u`` parameter in the `Tsodyks Markram Model`_.
-    /0            ``n_rrp_vesicles``            uint       Mandatory   Number of ``readily releasable pool`` of vesicles.
+    /0            ``decay_time``                float32    Conditional The decay time of the synapse (milliseconds).
+    /0            ``depression_time``           float32    Conditional The depression time constant of the synapse (milliseconds), also referred to as ``d_syn``.
+    /0            ``facilitation_time``         float32    Conditional The facilitation time constant of the synapse (milliseconds), also referred to as ``f_syn``.
+    /0            ``u_syn``                     float32    Conditional The ``u`` parameter in the `Tsodyks Markram Model`_.
+    /0            ``n_rrp_vesicles``            uint       Conditional Number of ``readily releasable pool`` of vesicles.
     /0            ``spine_length``              float32    Mandatory   Distance between the two surface positions in µm.
     /0            ``spine_morphology``          uint       Optional    Integer that maps to a corresponding attribute in /0/@library/spine_morphology
     /0            ``spine_psd_id``              int        Optional    The id of the spine postsynaptic density. Set to -1 if synapse forms on the shaft.
@@ -346,6 +346,9 @@ Group column represents the HDF group where the dataset is located under /<popul
     /0            ``syn_type_id``               uint       Mandatory   Takes the value 0 for inhibitory synapses, 100 for excitatory synapses (numerical values due to historic reasons)
     /0            ``syn_property_rule``         uint       Mandatory   The position of the rule that leads to the synapse in the recipe
     /0            ``delay``                     float32    Mandatory   The axonal delay (in ms, ``NaN`` for dendro-dendritic synapses).
+    /0            ``model_template``            uint       Optional    The synapse model of the edge, as an index into ``/0/@library/model_template``. See :ref:`circuit_synapse_models`.
+    /0/@library   ``model_template``            utf8       Optional    The synapse models of the population: ``hoc:<Name>`` for a model shipped with the circuit, an empty string for the simulator's default model.
+    /0            ``dynamics_params/<name>``    float32    Optional    An attribute that synapse models shipped with the circuit read. See :ref:`circuit_synapse_models`.
     /0/@library   ``spine_morphology``          utf8       Optional    Spine morphology file relative path, without the file extension.
                                                                        Example "mymorphology" or "mypath/mymorphology". Set to an empty string if synapse forms on the shaft.
     /             ``edge_type_id``              int        Mandatory   Links an edge to the underlying CSV file; not used at BBP.
@@ -381,6 +384,60 @@ These fields are needed by the simulator when there is a "Glusynapse" provided i
     /0        ``theta_d``                   float32    Mandatory   Lower threshold of the efficacy, ``rho`` parameter of the `Graptner and Brunel 2012` model. Once crossed, it triggers depression.In µ / liter.
     /0        ``theta_p``                   float32    Mandatory   Higher threshold of the efficacy, ``rho`` parameter of the `Graptner and Brunel 2012` model. Once crossed, it triggers potentiation.In µ / liter.
     ========= ============================= ========== =========== =========================================================================================
+
+.. _circuit_synapse_models:
+
+Synapse models shipped with the circuit
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The optional ``model_template`` of a ``chemical`` edge names its synapse model, as an index into ``/0/@library/model_template``:
+
+- ``hoc:<Name>``: a model shipped with the circuit. ``<Name>`` is a HOC identifier (letters, digits and underscores, not starting with a digit).
+  Its helper ``<Name>Helper.hoc`` is in the ``models_dir`` of the population, and its MOD file in the ``mechanisms_dir`` of the population (see :doc:`sonata_config` and :doc:`synapse_helpers`).
+- An empty string: the simulator's default model, chosen by ``syn_type_id``.
+
+Edges of a population without ``model_template`` use the default models.
+The library lists every model of the population, so a simulator loads their helpers before it reads the synapses.
+Any edge can have any model: excitatory and inhibitory synapses, and synapses of different pathways, can mix models within one population.
+``syn_type_id`` keeps its meaning: simulators still use it for the default models, and for the excitatory and inhibitory spontaneous mini frequencies.
+The ``modoverride`` of a connection override takes precedence over ``model_template``, which takes precedence over the default models (see :doc:`synapse_helpers`).
+
+A helper can read edge attributes beyond the fields above; it lists them in ``<Name>Helper_NeededAttributes`` (see :doc:`synapse_helpers`).
+New attributes go in ``/0/dynamics_params``; simulators look an attribute up there first, then in ``/0``, where the attributes documented here are (e.g. the plasticity fields).
+They must be numeric, one value per edge. Like every dataset, they cover all the edges of the population: edges of other models hold filler values.
+
+``decay_time``, ``depression_time``, ``facilitation_time``, ``u_syn`` and ``n_rrp_vesicles`` parametrize the default (Tsodyks-Markram) models.
+They are mandatory, unless every edge of the population names a model shipped with the circuit.
+A helper that needs them lists them in ``<Name>Helper_NeededAttributes``, which makes them mandatory for its population.
+
+A simulator stops with an error when:
+
+- the ``models_dir`` of the population has no ``<Name>Helper.hoc`` for a ``hoc:<Name>`` of the library;
+- ``<Name>`` is the name of a helper of the simulator (see :doc:`synapse_helpers`);
+- a library value is neither empty nor ``hoc:<Name>``, with ``<Name>`` a HOC identifier;
+- an attribute that a helper lists is neither in ``/0/dynamics_params`` nor in ``/0``;
+- the Tsodyks-Markram fields are missing and an edge uses a default model;
+- populations ship different helper files for the same model.
+
+For example, an edge population with two models shipped with the circuit, and edges using the default models::
+
+    /edges/CA3__CA1__chemical/0/model_template                    [2, 1, 1, 0, ...]
+    /edges/CA3__CA1__chemical/0/@library/model_template           ["", "hoc:AMPAOnlySyn", "hoc:ExampleSyn"]
+    /edges/CA3__CA1__chemical/0/dynamics_params/rise_time         [0.2, 0.0, 0.0, 0.0, ...]
+    /edges/CA3__CA1__chemical/0/dynamics_params/reversal_potential [0.0, 0.0, 0.0, 0.0, ...]
+
+and its files, with the circuit config entry::
+
+    mechanisms/      AMPAOnlySyn.mod  ExampleSyn.mod  ProbAMPANMDA_EMS.mod  ...
+    models/edges/    AMPAOnlySynHelper.hoc  ExampleSynHelper.hoc
+
+    "CA3__CA1__chemical": {
+        "type": "chemical",
+        "mechanisms_dir": "$BASE_DIR/mechanisms",
+        "models_dir": "$BASE_DIR/models/edges"
+    }
+
+A circuit whose models used several ``syn_type_id`` per model can name them once with ``model_template = table[syn_type_id]``.
 
 GlialGlial connectivity glialglial connection type
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -583,11 +640,11 @@ The difference to the normal :ref:`chemical <chemical_connection>` type is that 
     /0            ``afferent_segment_offset``   float32    Mandatory   If triple synapse addressing is being used, the offset within the segment in um.  See :ref:`faq`.
     /0            ``efferent_section_type``     uint       Mandatory   Neurite or soma type of the afferent.
     /0            ``conductance``               float32    Mandatory   The conductance of the synapse (nanosiemens); also referred to as ``g_syn``
-    /0            ``decay_time``                float32    Mandatory   The decay time of the synapse (milliseconds).
-    /0            ``depression_time``           float32    Mandatory   The depression time constant of the synapse (milliseconds), also referred to as ``f_syn``.
-    /0            ``facilitation_time``         float32    Mandatory   The facilitation time constant (milliseconds) of the synapse.
-    /0            ``u_syn``                     float32    Mandatory   The ``u`` parameter in the `Tsodyks Markram Model`_.
-    /0            ``n_rrp_vesicles``            uint       Mandatory   Number of ``readily releasable pool`` of vesicles.
+    /0            ``decay_time``                float32    Conditional The decay time of the synapse (milliseconds).
+    /0            ``depression_time``           float32    Conditional The depression time constant of the synapse (milliseconds), also referred to as ``f_syn``.
+    /0            ``facilitation_time``         float32    Conditional The facilitation time constant (milliseconds) of the synapse.
+    /0            ``u_syn``                     float32    Conditional The ``u`` parameter in the `Tsodyks Markram Model`_.
+    /0            ``n_rrp_vesicles``            uint       Conditional Number of ``readily releasable pool`` of vesicles.
     /0            ``conductance_scale_factor``  float32    Optional    The scale factor for the conductance (no unit).If no value or negative, no change is applied.
     /0            ``u_hill_coefficient``        float32    Optional    A coefficient describing the scaling of `u` to be done by the simulator. If no value, no change is applied.
 
@@ -600,6 +657,9 @@ The difference to the normal :ref:`chemical <chemical_connection>` type is that 
 
     /0            ``syn_type_id``               uint       Mandatory   The position of the rule that leads to the synapse in the recipe + 100 if it is an excitatory synapse
     /0            ``delay``                     float32    Mandatory   The axonal delay (in ms, ``NaN`` for dendro-dendritic synapses).
+    /0            ``model_template``            uint       Optional    The synapse model of the edge, as an index into ``/0/@library/model_template``. See :ref:`circuit_synapse_models`.
+    /0/@library   ``model_template``            utf8       Optional    The synapse models of the population: ``hoc:<Name>`` for a model shipped with the circuit, an empty string for the simulator's default model.
+    /0            ``dynamics_params/<name>``    float32    Optional    An attribute that synapse models shipped with the circuit read. See :ref:`circuit_synapse_models`.
     /             ``edge_type_id``              int        Mandatory   Links an edge to the underlying CSV file; not used at BBP.
     /             ``source_node_id``            uint       Mandatory   The id of the presynaptic neuron.
     /             ``target_node_id``            uint       Mandatory   The id of the postsynaptic neuron.
